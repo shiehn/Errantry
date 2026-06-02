@@ -150,7 +150,7 @@ Then write scenarios as Playwright tests or YAML — the bridge serves the asser
 
 | Phase | What | State |
 |-------|------|-------|
-| 1 | Playwright + CLI surface, Tier 1 matchers, sas-assistant adoption | **shipping** |
+| 1 | Playwright + CLI surface, Tier 1 matchers, sas-app adoption | **shipping** |
 | 2 | MCP surface, Tier 2 (structural) matchers, `errorRecovered` correlated to remediation, Jest adapter | next |
 | 3 | Validate `electron-bridge` against a second app; trace-only mode for pure CLIs | planned |
 | 4 | Cross-run diffing, optional Tier 3 (LLM-judge) matcher, HTML reports | planned |

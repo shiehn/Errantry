@@ -28,7 +28,7 @@ export interface BridgeChatResult {
 }
 
 export interface ErrantryBridgeOptions {
-  /** Port to listen on. Defaults to 7654 (matches sas-assistant's simple-test-server). */
+  /** Port to listen on. Defaults to 7654 (matches sas-app's simple-test-server). */
   port?: number;
 
   /** Bind host. Defaults to 127.0.0.1 — never bind a test surface to 0.0.0.0. */

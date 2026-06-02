@@ -1,4 +1,4 @@
-# Manual smoke run — full Errantry pipeline against sas-assistant
+# Manual smoke run — full Errantry pipeline against sas-app
 
 This document covers the **OpenAI-backed end-to-end run** that the in-repo
 vitest suite intentionally skips (it would burn tokens on every CI run).
@@ -9,9 +9,9 @@ ToolRegistry → DB → bridge → assertions.
 ## Prerequisites
 
 1. `OPENAI_API_KEY` exported in your shell.
-2. `sas-assistant` built and the `sas` CLI binary on `PATH`:
+2. `sas-app` built and the `sas` CLI binary on `PATH`:
    ```bash
-   cd ~/sas-platform/sas-assistant
+   cd ~/sas-platform/sas-app
    npm run build
    npm link              # or add ./dist/cli to PATH
    ```
@@ -21,9 +21,9 @@ ToolRegistry → DB → bridge → assertions.
    npm install
    npx tsc -b packages/core packages/cli packages/electron-bridge packages/playwright
    ```
-4. Latest dist staged so the file: dep in sas-assistant resolves:
+4. Latest dist staged so the file: dep in sas-app resolves:
    ```bash
-   cd ~/sas-platform/sas-assistant
+   cd ~/sas-platform/sas-app
    npm install --prefer-offline    # picks up Errantry's dist via file://
    ```
 
@@ -43,10 +43,10 @@ cp /path/to/your-blank-project.sasproj \
   "$HOME/Library/Application Support/Signals & Sorcery/errantry-fixtures/blank-project.sasproj"
 ```
 
-## Boot sas-assistant with the Errantry bridge enabled
+## Boot sas-app with the Errantry bridge enabled
 
 ```bash
-cd ~/sas-platform/sas-assistant
+cd ~/sas-platform/sas-app
 ERRANTRY_TEST=1 ENABLE_TEST_SERVER=true npm run electron:dev
 ```
 
@@ -96,8 +96,8 @@ This is the workflow Errantry exists to support.
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| `Bridge ... is unreachable` | sas-assistant not booted with `ERRANTRY_TEST=1` | Re-launch with the env var set |
+| `Bridge ... is unreachable` | sas-app not booted with `ERRANTRY_TEST=1` | Re-launch with the env var set |
 | `Missing required environment variable: OPENAI_API_KEY` | unset in current shell | `export OPENAI_API_KEY=sk-...` |
-| `Cannot find module '@errantry/electron-bridge'` | sas-assistant didn't pick up the file: link | `cd sas-assistant && npm install` |
+| `Cannot find module '@errantry/electron-bridge'` | sas-app didn't pick up the file: link | `cd sas-app && npm install` |
 | `dbQuery → 501` | bridge installed without a `db` handle | check `src/main/index.ts` install call passed `db: getDatabase()` |
 | `Errantry fixture not found: ...` | scenario `setup.fixture: blank-project` but no file at `${ERRANTRY_FIXTURES_DIR}/blank-project.sasproj` | stage the fixture file (see "Stage at least one fixture project" above) |
