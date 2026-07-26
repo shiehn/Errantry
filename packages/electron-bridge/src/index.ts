@@ -37,6 +37,7 @@ export async function installErrantryBridge(
   registerFixture(app, options);
   registerDbQuery(app, options);
   registerReset(app, options);
+  registerRestore(app, options);
   registerChat(app, options);
 
   const server = await listen(app, port, host);
@@ -149,6 +150,23 @@ function registerReset(app: Express, opts: ErrantryBridgeOptions): void {
     try {
       if (opts.onReset) await opts.onReset();
       audit(opts, 'POST', '/errantry/reset', true);
+      res.status(204).send();
+    } catch (err) {
+      next(err);
+    }
+  });
+}
+
+function registerRestore(app: Express, opts: ErrantryBridgeOptions): void {
+  app.post('/errantry/restore', async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!opts.onRestore) {
+        audit(opts, 'POST', '/errantry/restore', false);
+        res.status(501).json({ error: 'onRestore handler not registered.' });
+        return;
+      }
+      await opts.onRestore();
+      audit(opts, 'POST', '/errantry/restore', true);
       res.status(204).send();
     } catch (err) {
       next(err);

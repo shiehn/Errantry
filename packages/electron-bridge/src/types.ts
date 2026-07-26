@@ -54,6 +54,16 @@ export interface ErrantryBridgeOptions {
   onReset?: () => void | Promise<void>;
 
   /**
+   * Restore the host app to its pre-suite state — called by suite-level
+   * teardown (Playwright globalTeardown), NOT between scenarios. Typical
+   * host implementation: rebind whatever project/document the user had
+   * open before the first fixture mount, so running a test suite against
+   * a live dev session never leaves the app hijacked onto a test fixture
+   * (or onto an arbitrary fallback after fixture cleanup).
+   */
+  onRestore?: () => void | Promise<void>;
+
+  /**
    * Dispatch a natural-language message to the host app's chat assistant
    * (e.g. ChatPanelPlugin.chat()) and return the structured response.
    * Required by scenarios using `surface: chat`. The handler is expected

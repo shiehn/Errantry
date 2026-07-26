@@ -72,6 +72,29 @@ describe('installErrantryBridge', () => {
     expect(body.error).toMatch(/Banned|Only SELECT|allowed/);
   });
 
+  it('POST /errantry/restore invokes the onRestore hook', async () => {
+    let restored = 0;
+    const local = await installErrantryBridge({
+      port: 0,
+      onRestore: async () => {
+        restored += 1;
+      },
+    });
+    try {
+      const res = await fetch(`${local.url}/errantry/restore`, { method: 'POST' });
+      expect(res.status).toBe(204);
+      expect(restored).toBe(1);
+    } finally {
+      await local.close();
+    }
+  });
+
+  it('POST /errantry/restore returns 501 when no onRestore handler is configured', async () => {
+    // The shared beforeEach bridge registers no onRestore.
+    const res = await fetch(url('/errantry/restore'), { method: 'POST' });
+    expect(res.status).toBe(501);
+  });
+
   it('reports smoke status as not-ready when any check fails', async () => {
     const res = await fetch(url('/errantry/smoke'));
     expect(res.status).toBe(200);
