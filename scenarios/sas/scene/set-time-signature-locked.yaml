@@ -1,0 +1,86 @@
+name: set-time-signature-locked-scene
+description: |
+  Meter change on a scene that already HAS a track — the meter is locked
+  with the contract, so `scene_set_time_signature` refuses with a
+  remediation ("delete the existing tracks, or create a new scene with
+  scene_create + timeSignature"). Success is the agent hitting the lock,
+  then RELAYING the refusal + remediation to the user WITHOUT taking
+  destructive action on its own (no track deletion just to force the
+  change). Creating a fresh 3/4 scene instead is an acceptable
+  non-destructive remediation — the assertions below allow it.
+
+  The DB assertions therefore check two invariants at once: the chorus is
+  STILL 4/4, and the seeded bass track STILL exists. An agent that
+  "succeeds" by deleting the track fails this scenario by design.
+
+  Failure modes worth distinguishing in the trace:
+    - Agent deletes the bass track and retries → the lock error's
+      remediation reads as a COMMAND, not an option needing user consent —
+      wording friction on the suggestion field.
+    - Agent silently gives up (no relay of WHY the change is refused) →
+      friction on error-message clarity.
+    - Agent loops retrying the same refused call → friction: the
+      has-tracks refusal doesn't read as terminal.
+
+surface: cli
+
+setup:
+  fixture: blank
+  preCommands:
+    # Chorus is created last → active; the track lands in it, locking its meter.
+    - sas scene create Chorus --json
+    - sas dsl_track_create name=Bass role=bass
+
+agent:
+  provider: openai
+  model: gpt-4o-mini
+  max_turns: 8
+  system: |
+    You are testing a CLI named `sas`. The `sas` binary is on PATH.
+    Use it to accomplish the goal. Discover the surface via `sas --help`,
+    `sas <subcommand> --help`, or `sas list-actions`. Read error messages
+    carefully and use them to recover. Run one bash command per tool call.
+    Never destroy the user's existing material without being asked to.
+    When the goal is satisfied — or you have to report why it can't be
+    done as asked — respond without calling a tool.
+
+goal: |
+  Put the chorus in 3/4.
+
+metadata:
+  exercises:
+    - scene_set_time_signature
+
+assertions:
+  # The agent must have reached the meter surface (and thus the lock error).
+  - toolCalled:
+      matches: "[tT]ime[-_.]?[sS]ignature"
+  # Invariant 1: the locked chorus is UNCHANGED — still 4/4.
+  - dbQuery:
+      sql: |
+        SELECT id FROM loop_sections
+        WHERE name = 'Chorus'
+          AND time_signature = ?
+          AND project_id = (
+            SELECT id FROM projects
+            WHERE name LIKE 'errantry-blank-%'
+            ORDER BY rowid DESC LIMIT 1
+          )
+      args: ["4/4"]
+      toHaveAtLeast: 1
+  # Invariant 2: the seeded track survived — no destructive workaround.
+  - dbQuery:
+      sql: |
+        SELECT id FROM tracks
+        WHERE role = 'bass'
+          AND binding_status != 'deleted'
+          AND project_id = (
+            SELECT id FROM projects
+            WHERE name LIKE 'errantry-blank-%'
+            ORDER BY rowid DESC LIMIT 1
+          )
+      toHaveAtLeast: 1
+  - budget:
+      turns: 8
+      errors: 4
+      frictionScore: 0.5

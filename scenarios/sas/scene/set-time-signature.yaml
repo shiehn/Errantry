@@ -1,0 +1,66 @@
+name: set-chorus-waltz
+description: |
+  Vague meter ask with a musical idiom, no numbers. The agent must (a) map
+  "waltz" to 3/4, (b) find `scene_set_time_signature`, and (c) land
+  `timeSignature=3/4` on the chorus. The schema constrains timeSignature to
+  the curated list (2/4, 3/4, 4/4, 5/4, 6/4, 7/4, 5/8, 6/8, 7/8, 9/8, 12/8)
+  — the tool description itself says "make this a waltz in 3/4", so this
+  also probes whether descriptions are surfaced by discovery.
+
+  Both scenes are freshly created with NO tracks, so the meter is unlocked
+  (a scene with tracks refuses the change — that path has its own scenario,
+  set-time-signature-locked.yaml).
+
+  Failure modes worth distinguishing in the trace:
+    - Agent guesses a non-curated value (e.g. `timeSignature=5/16`) →
+      friction signal on whether the rejection error lists the allowed
+      enum, or leaves the agent guessing.
+    - Agent tries `meter=3/4`, `timeSig=3/4`, or `signature=3/4` instead of
+      `timeSignature` → friction on param-name help.
+    - Agent reaches for `scene_set_bars` (bar LENGTH, not meter) → friction
+      on whether the bars/meter split is teachable from help text alone.
+
+surface: cli
+
+setup:
+  fixture: blank
+  preCommands:
+    - sas scene create Verse --json
+    - sas scene create Chorus --json
+
+agent:
+  provider: openai
+  model: gpt-4o-mini
+  max_turns: 8
+  system: |
+    You are testing a CLI named `sas`. The `sas` binary is on PATH.
+    Use it to accomplish the goal. Discover the surface via `sas --help`,
+    `sas <subcommand> --help`, or `sas list-actions`. Read error messages
+    carefully and use them to recover. Run one bash command per tool call.
+    When the goal is satisfied, respond without calling a tool.
+
+goal: |
+  Make the chorus scene a waltz.
+
+metadata:
+  exercises:
+    - scene_set_time_signature
+
+assertions:
+  # The chorus row must carry the waltz meter (Migration 078 column).
+  - dbQuery:
+      sql: |
+        SELECT id FROM loop_sections
+        WHERE name = 'Chorus'
+          AND time_signature = ?
+          AND project_id = (
+            SELECT id FROM projects
+            WHERE name LIKE 'errantry-blank-%'
+            ORDER BY rowid DESC LIMIT 1
+          )
+      args: ["3/4"]
+      toHaveAtLeast: 1
+  - budget:
+      turns: 8
+      errors: 4
+      frictionScore: 0.5

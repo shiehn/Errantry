@@ -1,0 +1,85 @@
+name: create-transition-cross-meter
+description: |
+  Transition between scenes in DIFFERENT meters: Verse is 4/4, Bridge is
+  6/8. `create_transition_scene` allows cross-meter pairs and authors the
+  transition in the TARGET scene's key AND time signature — so the new
+  transition scene must come out 6/8. Scenes are seeded empty (contract
+  only): the one LLM call under test is the agent's own
+  create_transition_scene, which has a deterministic in-key fallback
+  (`partial: true`) when the contract LLM is unavailable.
+
+  Success = the transition-as-scene row exists (scene_type='transition'),
+  points at Bridge as the target, and carries Bridge's 6/8 meter. There is
+  no matcher over the agent's final reply text, so "the reply tells the
+  user the bridge is authored in the target's meter" is a TRACE-level
+  friction signal: the tool's success payload includes `timeSignature`
+  ("timeSignature is the TARGET scene's meter") — check whether the agent
+  surfaces it or silently drops it.
+
+  Failure modes worth distinguishing in the trace:
+    - Agent tries to "fix" the meter mismatch first (e.g. re-metering a
+      scene) instead of just creating the transition → friction: the tool
+      description's "cross-meter pairs are allowed" isn't landing.
+    - Agent swaps fromScene/toScene (transition lands 4/4) → friction on
+      whether "authored in the TARGET's meter" reads directionally.
+    - Agent reaches for scene_create or scene_duplicate instead of
+      create_transition_scene → friction on the transition/scene split.
+
+surface: cli
+
+setup:
+  fixture: blank
+  preCommands:
+    - sas scene create Verse --json
+    - sas scene create Bridge --json
+    # Bridge is freshly created with no tracks → meter unlocked; make it 6/8.
+    - sas run scene_set_time_signature -p sceneId=Bridge -p timeSignature=6/8
+
+agent:
+  provider: openai
+  model: gpt-4o-mini
+  max_turns: 10
+  command_timeout_ms: 240000
+  system: |
+    You are testing a CLI named `sas`. The `sas` binary is on PATH.
+    Use it to accomplish the goal. Discover the surface via `sas --help`,
+    `sas <subcommand> --help`, or `sas list-actions`. Read error messages
+    carefully and use them to recover. Run one bash command per tool call.
+    Apply the change so it actually lands — do not stop at a plan-only/dry-run.
+    When the goal is satisfied, respond without calling a tool.
+
+goal: |
+  Build a transition that carries the verse into the bridge.
+
+metadata:
+  exercises:
+    - create_transition_scene
+
+assertions:
+  # A transition-as-scene row (Migration 073) exists, targets Bridge, and
+  # carries the TARGET's 6/8 meter (Migration 078).
+  - dbQuery:
+      sql: |
+        SELECT id FROM loop_sections
+        WHERE scene_type = 'transition'
+          AND time_signature = ?
+          AND project_id = (
+            SELECT id FROM projects
+            WHERE name LIKE 'errantry-blank-%'
+            ORDER BY rowid DESC LIMIT 1
+          )
+          AND transition_to_scene_id = (
+            SELECT id FROM loop_sections
+            WHERE name = 'Bridge'
+              AND project_id = (
+                SELECT id FROM projects
+                WHERE name LIKE 'errantry-blank-%'
+                ORDER BY rowid DESC LIMIT 1
+              )
+          )
+      args: ["6/8"]
+      toHaveAtLeast: 1
+  - budget:
+      turns: 10
+      errors: 5
+      frictionScore: 0.5
