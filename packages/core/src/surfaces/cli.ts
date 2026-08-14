@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import type {
   Surface,
   SurfaceInvocation,
@@ -15,8 +16,31 @@ export interface CliSurfaceOptions {
   timeoutMs?: number;
   /** Hard cap on stdout/stderr bytes returned to the model. Default 65_536. */
   maxOutputBytes?: number;
-  /** Optional shell binary; defaults to /bin/bash. */
+  /** Optional shell binary; defaults to /bin/bash (Git Bash on Windows). */
   shell?: string;
+}
+
+/**
+ * Platform default for the agent's bash. On Windows prefer Git Bash by its
+ * well-known install paths — plain `bash.exe` can resolve to WSL's
+ * System32 shim, which runs commands in a different filesystem entirely.
+ * Override with ERRANTRY_BASH or the `shell` option.
+ */
+export function defaultBashShell(): string {
+  if (process.platform !== 'win32') return '/bin/bash';
+  const candidates = [
+    process.env.ERRANTRY_BASH,
+    'C:\\Program Files\\Git\\bin\\bash.exe',
+    'C:\\Program Files (x86)\\Git\\bin\\bash.exe',
+  ].filter((c): c is string => Boolean(c));
+  for (const candidate of candidates) {
+    try {
+      if (existsSync(candidate)) return candidate;
+    } catch {
+      /* keep probing */
+    }
+  }
+  return 'bash.exe';
 }
 
 const BASH_TOOL: SurfaceTool = {
@@ -72,7 +96,7 @@ export class CliSurface implements Surface {
     const startedAt = Date.now();
     const timeoutMs = this.options.timeoutMs ?? 30_000;
     const maxOutputBytes = this.options.maxOutputBytes ?? 65_536;
-    const shell = this.options.shell ?? '/bin/bash';
+    const shell = this.options.shell ?? defaultBashShell();
 
     return new Promise((resolve) => {
       const child = spawn(shell, ['-lc', command], {
