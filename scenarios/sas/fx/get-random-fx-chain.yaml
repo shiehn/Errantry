@@ -8,7 +8,7 @@ description: |
 
   Failure modes worth distinguishing in the trace:
     - Agent calls `dsl_get_random_fx_chain` with `category=reverb` (the
-      enum value used by `dsl_set_track_fx`) instead of a full filesystem
+      category token) instead of a full filesystem
       path → friction signal on whether the param description ("Full path
       to the category directory") is unambiguous.
 
