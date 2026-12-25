@@ -1,13 +1,13 @@
 name: collapse-scene-view
 description: |
   Vague UI-state ask. `scene_set_collapsed` sets a display flag; the
-  Tracktion engine ignores it (per the action description). This is a
+  the engine ignores it (per the action description). This is a
   low-value coverage row — it exists for completeness so the framework
   exercises every action at least once.
 
   Failure modes worth distinguishing in the trace:
     - Agent runs the action successfully but is confused that the
-      output mentions "no-op in Tracktion" → friction on whether the
+      output mentions "no-op on this engine" → friction on whether the
       action description should warn the user up front about the
       historical no-op.
 

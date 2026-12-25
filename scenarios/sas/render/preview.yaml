@@ -2,7 +2,7 @@ name: render-preview-of-scene
 description: |
   Vague "let me hear it" ask. `sas_render_preview` bounces the active
   scene (or a named one) to a cached audio file and returns a file://
-  URL. Async — tracktion render happens server-side; with the cache
+  URL. Async — the render happens server-side; with the cache
   warm it's fast, cold it's seconds.
 
   We assert on toolCalled here (not on the rendered audio). A future
